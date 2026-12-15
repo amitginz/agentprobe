@@ -205,7 +205,7 @@ agent (`mock:accuracy=0.8,jitter=0.4`) makes this testable without an API key.
 
 ## Performance: how the queue scales
 
-Measured on a 18-core Apple-silicon laptop with a local Redis, SQLite storage, and each worker a
+Measured on an 18-core Apple-silicon laptop with a local Redis, SQLite storage, and each worker a
 separate OS process ([`benchmark_queue.py`](examples/benchmark_queue.py), median of 3 trials; 24
 runs x 40 tasks, simulated agent latency 20 ms, one task at a time per run so only the worker and
 queue layer is being measured):
@@ -333,7 +333,7 @@ D p = 0.006. What this changes:
 4. **The training set misled.** On the first hard set a 0.60 cutoff looked worse than the default
    (14 vs 17 of 22). Thresholds tuned on small sets do not transfer.
 
-The set was written by me, an LLM, so its style may differ from real user questions; and the answers
+The questions were written by me with LLM assistance, so their style may differ from real user questions; and the answers
 here were extractive, so this measures retrieval and refusal, not answer quality.
 
 ## LLM-as-judge, and how far to trust it

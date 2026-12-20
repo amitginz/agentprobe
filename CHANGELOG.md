@@ -1,0 +1,20 @@
+# Changelog
+
+## 0.2.0 (2026-11-20)
+
+- Alembic schema migrations, applied automatically; `agentprobe db upgrade|current|check`
+- Optional API-key authentication with full and read-only scopes
+- Published to PyPI as `agentprobe-evals`, with a trusted-publishing release workflow
+- Statistical power calculator (`agentprobe power`) and run-to-run stability analysis (`agentprobe stability`)
+- Queue scaling benchmark, live LLM-judge calibration runbook and `agentprobe label`
+- OpenTelemetry spans redact URLs and drop stack traces from errors
+
+## 0.1.0 (2026-11-18)
+
+- Agent eval runner with retries, bounded concurrency and a hard cost budget
+- Paired exact McNemar comparison and `agentprobe compare --fail-on-regression`
+- FastAPI service, CLI and web dashboard with a regression diff view
+- Redis job queue with leases, heartbeats and crash-safe resume
+- LLM-as-judge with injection-resistant prompting and human-label calibration
+- OpenTelemetry tracing across API, queue and worker
+- Reusable GitHub Action and `agentprobe ci` gate

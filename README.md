@@ -8,10 +8,11 @@ ship a prompt or model change: **did it get better, worse, or is that just noise
 
 ```text
 $ agentprobe run --dataset examples/dataset.json --agent "mock:accuracy=0.95" --label v1
-run 1 [completed] 38/40 passed
+run 1 [completed] 38/40 passed (mock:accuracy=0.95)
 $ agentprobe run --dataset examples/dataset.json --agent "mock:accuracy=0.60" --label v2
-run 2 [completed] 29/40 passed
+run 2 [completed] 29/40 passed (mock:accuracy=0.60)
 $ agentprobe compare --baseline 1 --candidate 2 --fail-on-regression
+{ ...the full comparison as JSON, numbers rounded to 4 significant digits... }
 REGRESSION: pass rate 95.0% -> 72.5% (broken=9, fixed=0, p=0.0039)
 $ echo $?
 1
@@ -35,9 +36,10 @@ broken tasks and zero fixed ones does. The test is implemented in ~10 lines of s
 | Execution | Thread-pool runner with bounded concurrency, per-task retries, and a **hard cost budget** that stops a run early (`budget_exceeded`) |
 | Judges | Deterministic: `exact`, `contains`, `regex`, `tool_called`, `token_f1` (word-overlap F1, partial credit). **`llm`**: rubric-based LLM-as-judge with injection-resistant prompting, strict JSON verdicts, cost tracking |
 | Judge calibration | Label a sample by hand and measure the judge: agreement with a Wilson CI, precision/recall, **Cohen's kappa**, a reliability verdict, and a lenient/harsh bias note |
-| Agents | Spec-string adapters: `mock:` (deterministic simulated agent) and `http:` (any remote agent that returns JSON) |
+| Agents | Spec-string adapters: `mock:` (deterministic simulated agent), `http:` (any remote agent that returns JSON) and `python:module:function` (CLI only); in Python, any plain function is an agent |
 | Analysis | Paired comparison: pass-rate delta, broken/fixed counts, exact p-value, cost and p95 latency; mean score change with a **paired bootstrap** interval |
-| API | FastAPI: datasets, runs (async, background execution), results, `/compare` |
+| Python and pytest | `evaluate`, `compare_agents`, `assert_pass_rate`, `assert_no_regression` run in-process with no server; a **pytest plugin** (`agentprobe` fixture, end-of-session summary) is registered on install |
+| API | FastAPI: datasets, runs (async, background execution), results, `/compare` (full precision; the CLI rounds what it prints) |
 | Dashboard | Zero-build web UI at `/`: KPI tiles, pass-rate / cost / p95 trend charts (inline SVG), run history, run drill-down, and a side-by-side **regression view** listing exactly which tasks a change broke or fixed; auto-refreshes while runs are in flight |
 | Queue | **Redis job queue with leases and heartbeats**: at-least-once delivery, crash recovery that resumes unfinished runs, poison-job protection, horizontally scalable `agentprobe worker` processes |
 | Storage | SQLAlchemy 2.0; SQLite by default, PostgreSQL via `DATABASE_URL`; **Alembic migrations** applied automatically, existing databases adopted safely (`agentprobe db check` as a deploy gate) |
@@ -180,7 +182,7 @@ Design choices worth knowing:
 
 This repo uses its own action in [`ci.yml`](.github/workflows/ci.yml), and that job runs green on
 GitHub-hosted runners. The CI test job also runs the Redis integration test against a real Redis
-service (138 tests, none skipped).
+service (142 tests, none skipped).
 
 ## Observability (OpenTelemetry)
 

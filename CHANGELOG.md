@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- JSON printed by the CLI (`compare`, `ci`, `calibrate`, `stability`) rounds numbers to 4
+  significant digits; stored values and API responses keep full precision
 - Python API: `evaluate`, `compare_agents`, `assert_pass_rate` and `assert_no_regression` run an
   agent in-process, with no server or database to manage
 - A plain function is an agent; `python:module:function` specs on the CLI. The HTTP API and queue

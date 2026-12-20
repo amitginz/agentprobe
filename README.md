@@ -106,7 +106,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: amitginz/agentprobe@v0.1.0
+      - uses: amitginz/agentprobe@v0.2.0
         with:
           dataset: evals/support-bot.json
           baseline-agent: "http:https://staging.example.com/agent"          # what is deployed
@@ -133,7 +133,7 @@ Design choices worth knowing:
 
 This repo uses its own action in [`ci.yml`](.github/workflows/ci.yml), and that job runs green on
 GitHub-hosted runners. The CI test job also runs the Redis integration test against a real Redis
-service (62 tests, none skipped).
+service (100 tests, none skipped).
 
 ## Observability (OpenTelemetry)
 
@@ -169,7 +169,12 @@ agentprobe.create_run        API request
   against a local collector and decodes the protobuf), **and against a real Jaeger 2.23** (official
   release binary): one `agentprobe ci` comparison of 20 tasks x 2 runs arrives as a single
   126-span trace of depth 4, and Jaeger's GenAI view recognises the 40 `agent.call` spans from their
-  `gen_ai.usage.*` attributes. The docker-compose file itself has still not been run.
+  `gen_ai.usage.*` attributes.
+- **The docker-compose stack runs end to end.** `docker compose up --build` starts the API, two
+  workers, Redis, PostgreSQL 16 and Jaeger; a baseline/candidate comparison submitted through the API
+  is executed by the workers against Postgres, reports the expected regression (9 broke, 0 fixed,
+  p = 0.0039), and Jaeger receives the traces from both the `agentprobe` and
+  `agentprobe-worker` services.
 - **Errors are visible but not leaky.** A failed attempt is a red `agent.call` span with the
   exception type; URLs in the message are redacted and no stack trace is exported. (This came from
   looking at a real trace: the first Jaeger run showed the agent endpoint URL inside an HTTP error
@@ -376,7 +381,11 @@ including "unreliable".
 
 Honest status: the core loop above works and is tested. Planned next:
 
-- [ ] Grow the docs-rag datasets (25-37 questions cannot resolve small effects): the reranker gate result is inconclusive
+- [ ] Run the live LLM-judge calibration (runbook above) and publish the kappa, whatever it comes out as
+- [ ] Python-native agents and a pytest plugin, so an agent can be evaluated without wrapping it in an HTTP server
+- [ ] Continuous scores with a paired bootstrap, not only pass/fail
+- [ ] Benchmark the queue on PostgreSQL; the published numbers are SQLite only
+- [ ] Grow the docs-rag datasets further: 97 held-out questions resolve the large refusal gain, not small effects
 
 See [docs/DESIGN.md](docs/DESIGN.md) for the architecture and the trade-offs behind it.
 

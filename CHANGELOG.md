@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+- Python API: `evaluate`, `compare_agents`, `assert_pass_rate` and `assert_no_regression` run an
+  agent in-process, with no server or database to manage
+- A plain function is an agent; `python:module:function` specs on the CLI. The HTTP API and queue
+  workers refuse `python:` specs
+- pytest plugin with an `agentprobe` fixture and an end-of-session summary, registered on install
+
 ## 0.2.0 (2026-11-20)
 
 - Alembic schema migrations, applied automatically; `agentprobe db upgrade|current|check`

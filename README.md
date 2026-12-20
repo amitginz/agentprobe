@@ -92,6 +92,52 @@ Evaluate your own agent by exposing an endpoint that accepts `{"input": "..."}` 
 agentprobe run --dataset my_tasks.json --agent "http:http://localhost:9000/agent" --budget 2.50
 ```
 
+## Use it from Python and pytest
+
+No server needed: a plain function is an agent. It gets the task input and returns the answer as a
+string (or a dict with any of the fields above). The same runner, judges and paired test run
+in-process, against a throwaway database.
+
+```python
+from agentprobe import evaluate, compare_agents
+
+def my_agent(question: str) -> str:
+    return call_my_llm(question)
+
+result = evaluate("evals/support.json", my_agent)        # a path, a dict, or a list of tasks
+print(f"{result.pass_rate:.0%}", [t.input for t in result.failures])
+
+cmp = compare_agents("evals/support.json", baseline=old_agent, candidate=my_agent)
+print(cmp.verdict, cmp.p_value, len(cmp.broken))
+```
+
+Installing the package also registers a pytest plugin with an `agentprobe` fixture, so agent
+quality can live in the test suite you already run:
+
+```python
+def test_answers_are_good_enough(agentprobe):
+    agentprobe.assert_pass_rate("evals/support.json", my_agent, min_pass_rate=0.9)
+
+def test_new_prompt_is_not_worse(agentprobe):
+    agentprobe.assert_no_regression("evals/support.json", baseline=old_agent, candidate=my_agent)
+```
+
+A regression fails the test with the tasks that broke and both outputs in the message, and pytest
+prints an `agentprobe` section at the end of the session with every evaluation's result. An agent
+that could not be evaluated (for example, an exception on more than 20% of tasks) raises `InfrastructureError`
+instead of `AssertionError`, so an outage is never reported as "the new version is worse". The
+same functions are importable outside pytest (`assert_pass_rate`, `assert_no_regression`).
+
+From the command line, a function is the `python:` spec, `module:function` as in uvicorn:
+
+```bash
+agentprobe ci --dataset evals/support.json --baseline-agent python:bot_v1:answer --candidate-agent python:bot_v2:answer
+```
+
+`python:` agents run code in the calling process, so they are accepted only by the CLI and the
+Python API. The HTTP API rejects them with 422 and queue workers refuse them, since anyone able to
+create a run could otherwise name any importable function (`python:os:system`) for the server to call.
+
 ## Use it as a GitHub Action
 
 Gate pull requests on agent quality. The action runs a baseline and a candidate agent on the same
@@ -133,7 +179,7 @@ Design choices worth knowing:
 
 This repo uses its own action in [`ci.yml`](.github/workflows/ci.yml), and that job runs green on
 GitHub-hosted runners. The CI test job also runs the Redis integration test against a real Redis
-service (100 tests, none skipped).
+service (122 tests, none skipped).
 
 ## Observability (OpenTelemetry)
 
@@ -382,7 +428,6 @@ including "unreliable".
 Honest status: the core loop above works and is tested. Planned next:
 
 - [ ] Run the live LLM-judge calibration (runbook above) and publish the kappa, whatever it comes out as
-- [ ] Python-native agents and a pytest plugin, so an agent can be evaluated without wrapping it in an HTTP server
 - [ ] Continuous scores with a paired bootstrap, not only pass/fail
 - [ ] Benchmark the queue on PostgreSQL; the published numbers are SQLite only
 - [ ] Grow the docs-rag datasets further: 97 held-out questions resolve the large refusal gain, not small effects

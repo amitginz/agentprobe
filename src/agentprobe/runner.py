@@ -144,8 +144,14 @@ def fail_run(db: Database, run_id: int, error: str) -> None:
         s.commit()
 
 
-def execute_run(db: Database, run_id: int, agent: Agent | None = None) -> bool:
-    """Execute a run. Returns False if another worker already owns it (or it is finished)."""
+def execute_run(
+    db: Database, run_id: int, agent: Agent | None = None, allow_python: bool = False
+) -> bool:
+    """Execute a run. Returns False if another worker already owns it (or it is finished).
+
+    `allow_python` lets the run's spec be a `python:` agent; only local callers (CLI, Python API)
+    set it. Workers and the HTTP API never do, see agents.py.
+    """
     if not claim_run(db, run_id):
         return False
 
@@ -182,7 +188,7 @@ def execute_run(db: Database, run_id: int, agent: Agent | None = None) -> bool:
         run_ctx = otel_context.get_current()
         status, error = "completed", ""
         try:
-            agent = agent or build_agent(spec)
+            agent = agent or build_agent(spec, allow_python=allow_python)
             spent = sum(done.values())  # resumed runs keep the spend of earlier attempts
             over_budget = budget is not None and spent > budget
             if over_budget:

@@ -22,6 +22,11 @@ from .runner import execute_run
 def _load_dataset(db: Database, path: str) -> int:
     with open(path) as fh:
         data = json.load(fh)
+    return store_dataset(db, data)
+
+
+def store_dataset(db: Database, data: dict) -> int:
+    """Insert a dataset dict ({"name", "tasks"}) unless one with that name exists; return its id."""
     with db.session() as s:
         ds = s.scalar(select(Dataset).where(Dataset.name == data["name"]))
         if ds is None:
@@ -45,7 +50,7 @@ def cmd_run(args: argparse.Namespace) -> int:
         s.add(run)
         s.commit()
         run_id = run.id
-    execute_run(db, run_id)
+    execute_run(db, run_id, allow_python=True)
     with db.session() as s:
         run = s.get(Run, run_id)
         passed = sum(r.passed for r in run.results)
@@ -153,7 +158,7 @@ def cmd_stability(args: argparse.Namespace) -> int:
             s.add(run)
             s.commit()
             ids.append(run.id)
-        execute_run(db, ids[-1])
+        execute_run(db, ids[-1], allow_python=True)
     with db.session() as s:
         runs = [list(s.get(Run, i).results) for i in ids]
         report = analyze(runs)

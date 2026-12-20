@@ -210,6 +210,36 @@ commits (chosen for crash-safe resume) cost nothing noticeable at realistic agen
 if throughput on very fast agents ever mattered, batching commits or moving to PostgreSQL would be the
 levers, in that order, and the resume guarantee would then need re-checking against batch size.
 
+## Python agents and the pytest plugin
+
+**A function is an agent.** Most agents start life as a Python function, and wrapping one in an
+HTTP server just to evaluate it is friction. `PythonAgent` adapts any callable; it is given only
+the task input (never the expected answer) and may return a string, a dict or an `AgentResult`.
+A wrong return type is recorded as an errored task, like any other agent exception.
+
+**`python:` specs are local only.** A spec string is data that can arrive over the network, and
+`python:module:function` means "import this and call it with my text". The HTTP API and queue
+workers therefore refuse it (`build_agent` requires an explicit `allow_python=True`, which only the
+CLI and the Python API pass), and the refusal happens before anything is imported. Tests cover
+both the API (422) and a `python:` row that reached the database some other way (the worker marks
+the run failed without calling anything).
+
+**Same engine, no infrastructure.** `evaluate` and `compare_agents` create a run in a throwaway
+SQLite file and call the normal `execute_run`, so retries, budgets, judges, telemetry and the paired
+test behave exactly as in the service. A file rather than `:memory:`, because every SQLite
+connection to `:memory:` is a separate database and the runner's threads would not share it.
+
+**Failure, or no verdict.** The plugin keeps the CLI's distinction between exit codes 1 and 2:
+a significant regression raises `AssertionError`; a run that cannot be judged (more than 20% of
+tasks errored) raises `InfrastructureError`. Both turn the test red, since an outage must not pass
+silently, but the exception type says which kind of red it is.
+
+**Cheap when unused.** The plugin is registered through the `pytest11` entry point for everyone who
+installs the package, so it imports nothing heavy until a test requests the fixture, and prints its
+summary section only if something was evaluated. `import agentprobe` is lazy for the same reason.
+Its tests run pytest in a subprocess, so the plugin is loaded through the installed entry point as
+it is for users.
+
 ## Known limitations
 - Heartbeats prove the worker *process* is alive, not that the agent call is making progress; a
   hung agent call is bounded only by the agent's own timeout (HTTP agents default to 60 s).

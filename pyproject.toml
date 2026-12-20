@@ -45,6 +45,9 @@ Issues = "https://github.com/amitginz/agentprobe/issues"
 [project.scripts]
 agentprobe = "agentprobe.cli:main"
 
+[project.entry-points.pytest11]
+agentprobe = "agentprobe.pytest_plugin"
+
 [tool.setuptools.packages.find]
 where = ["src"]
 

@@ -6,16 +6,26 @@ spec string so a run is fully described by plain text and can be reproduced late
     mock:accuracy=0.9,seed=1,latency=25   deterministic simulated agent (demos, tests, CI)
     mock:accuracy=0.9,jitter=0.3          same, but 30% of calls are re-drawn: a flaky agent
     http:https://host/path        POSTs {"input": ...}, expects AgentResult-shaped JSON
+    python:package.module:func    calls a function in this process (CLI and Python API only)
+
+`python:` specs import and run code, so they are refused unless the caller opts in with
+`allow_python=True`. The CLI and the Python API do; the HTTP API and queue workers never do,
+because anyone who can create a run there could otherwise name any importable function
+(`python:os:system`) and have the server call it with text they control.
 """
 
 from __future__ import annotations
 
 import hashlib
+import importlib
+import os
 import random
+import sys
 import threading
 import time
+from collections.abc import Callable
 from dataclasses import dataclass, field
-from typing import Protocol
+from typing import Any, Protocol
 
 import httpx
 from opentelemetry import propagate
@@ -116,7 +126,73 @@ class HTTPAgent:
         )
 
 
-def build_agent(spec: str) -> Agent:
+class PythonAgent:
+    """Wraps a plain function so it can be evaluated without an HTTP server.
+
+    The function receives the task input and returns either a string (the answer), a dict with
+    any `AgentResult` fields, or an `AgentResult`. It is never shown the expected answer.
+    """
+
+    def __init__(self, fn: Callable[[str], Any], name: str = "") -> None:
+        if not callable(fn):
+            raise TypeError(f"a python agent must be callable, got {type(fn).__name__}")
+        self.fn = fn
+        self.name = name or describe_callable(fn)
+
+    def run(self, task_input: str, expected: str = "") -> AgentResult:
+        return to_agent_result(self.fn(task_input))
+
+
+def to_agent_result(value: Any) -> AgentResult:
+    if isinstance(value, AgentResult):
+        return value
+    if isinstance(value, str):
+        return AgentResult(output=value)
+    if isinstance(value, dict):
+        return AgentResult(
+            output=str(value.get("output", "")),
+            tool_calls=list(value.get("tool_calls", [])),
+            input_tokens=int(value.get("input_tokens", 0)),
+            output_tokens=int(value.get("output_tokens", 0)),
+            cost_usd=float(value.get("cost_usd", 0.0)),
+        )
+    raise TypeError(
+        f"a python agent must return str, dict or AgentResult, got {type(value).__name__}"
+    )
+
+
+def describe_callable(fn: Callable) -> str:
+    """A readable `module:qualname` label for a callable, used as the run's agent spec."""
+    module = getattr(fn, "__module__", None) or "unknown"
+    name = getattr(fn, "__qualname__", None) or type(fn).__qualname__
+    return f"{module}:{name}"
+
+
+def load_callable(target: str) -> Callable:
+    """Resolve `package.module:attr` (attr may be dotted) the way uvicorn resolves an app."""
+    module_name, sep, attr = target.partition(":")
+    if not sep or not module_name or not attr:
+        raise ValueError(f"python agent needs module:function, got {target!r}")
+    if os.getcwd() not in sys.path:  # console scripts do not put the project directory on sys.path
+        sys.path.insert(0, os.getcwd())
+    obj: Any = importlib.import_module(module_name)
+    for part in attr.split("."):
+        obj = getattr(obj, part)
+    if not callable(obj):
+        raise TypeError(f"{target!r} is not callable")
+    return obj
+
+
+def as_agent(agent: Agent | Callable[[str], Any] | str) -> Agent:
+    """Accept what a Python caller naturally has: an agent object, a function, or a spec string."""
+    if isinstance(agent, str):
+        return build_agent(agent, allow_python=True)
+    if hasattr(agent, "run") and callable(agent.run):
+        return agent
+    return PythonAgent(agent)
+
+
+def build_agent(spec: str, allow_python: bool = False) -> Agent:
     kind, _, rest = spec.partition(":")
     if kind == "mock":
         params = dict(p.split("=", 1) for p in rest.split(",") if p)
@@ -132,4 +208,11 @@ def build_agent(spec: str) -> Agent:
         if not rest:
             raise ValueError("http agent needs a URL: http:https://host/path")
         return HTTPAgent(rest)
+    if kind == "python":
+        if not allow_python:
+            raise ValueError(
+                "python: agents run code in this process, so they are only available from the "
+                "CLI and the Python API, not from the HTTP API or queue workers"
+            )
+        return PythonAgent(load_callable(rest), name=rest)
     raise ValueError(f"unknown agent spec: {spec!r}")

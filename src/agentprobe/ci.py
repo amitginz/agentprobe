@@ -99,7 +99,7 @@ def run_ci(
                 s.add(run)
                 s.commit()
                 ids[label] = run.id
-            execute_run(db, ids[label])  # sequential: the two runs must not compete for one endpoint
+            execute_run(db, ids[label], allow_python=True)  # sequential: the two runs must not compete for one endpoint
 
     with db.session() as s:
         b, c = s.get(Run, ids["baseline"]), s.get(Run, ids["candidate"])

@@ -12,6 +12,8 @@ from opentelemetry.sdk.trace import TracerProvider
 from opentelemetry.sdk.trace.export import SimpleSpanProcessor
 from opentelemetry.sdk.trace.export.in_memory_span_exporter import InMemorySpanExporter
 
+pytest_plugins = ["pytester"]  # for testing the agentprobe pytest plugin
+
 _EXPORTER = InMemorySpanExporter()
 _READER = InMemoryMetricReader()
 _provider = TracerProvider()

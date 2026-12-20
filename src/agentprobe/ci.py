@@ -11,7 +11,6 @@ Exit codes:
 from __future__ import annotations
 
 import html
-import json
 import os
 from dataclasses import dataclass, field
 
@@ -19,6 +18,7 @@ from sqlalchemy import select
 
 from .compare import Comparison, compare_runs
 from .db import Database, Run, Task, TaskResult
+from .output import dumps_readable
 from .telemetry import tracer
 
 MAX_ERROR_RATE = 0.2
@@ -243,7 +243,7 @@ def write_github_outputs(o: CIOutcome, markdown: str) -> None:
 
 
 def to_json(o: CIOutcome) -> str:
-    return json.dumps(
-        {"verdict": o.verdict, "problems": o.problems, "comparison": o.comparison.to_dict() if o.comparison else None},
-        indent=2,
+    """The JSON the CLI prints: numbers rounded for reading (see output.py)."""
+    return dumps_readable(
+        {"verdict": o.verdict, "problems": o.problems, "comparison": o.comparison.to_dict() if o.comparison else None}
     )

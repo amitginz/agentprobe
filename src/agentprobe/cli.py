@@ -16,6 +16,7 @@ from sqlalchemy import select
 
 from .compare import compare_runs
 from .db import Database, Dataset, Run, Task
+from .output import dumps_readable
 from .runner import execute_run
 
 
@@ -66,7 +67,7 @@ def cmd_compare(args: argparse.Namespace) -> int:
             print("run not found", file=sys.stderr)
             return 2
         cmp = compare_runs(list(b.results), list(c.results), args.alpha)
-    print(json.dumps(cmp.to_dict(), indent=2))
+    print(dumps_readable(cmp.to_dict()))
     print(
         f"\n{cmp.verdict.upper()}: pass rate {cmp.baseline.pass_rate:.1%} -> "
         f"{cmp.candidate.pass_rate:.1%} (broken={cmp.broken}, fixed={cmp.fixed}, p={cmp.p_value:.4f})"
@@ -100,7 +101,7 @@ def cmd_calibrate(args: argparse.Namespace) -> int:
                     s.add(HumanLabel(run_id=args.run, task_id=item["task_id"], passed=bool(item["passed"])))
             s.commit()
         cal = run_calibration(s, args.run, args.min_n)
-    print(json.dumps(cal.to_dict(), indent=2))
+    print(dumps_readable(cal.to_dict()))
     print(f"\n{cal.reliability.upper()}: kappa={cal.kappa:.2f}, agreement={cal.accuracy:.1%} on {cal.n} labels. {cal.note}")
     return 1 if args.require_reliable and cal.reliability != "reliable" else 0
 
@@ -166,7 +167,7 @@ def cmd_stability(args: argparse.Namespace) -> int:
     with db.session() as s:
         runs = [list(s.get(Run, i).results) for i in ids]
         report = analyze(runs)
-    print(json.dumps(report.to_dict(), indent=2))
+    print(dumps_readable(report.to_dict()))
     print(
         f"\n{report.flaky}/{report.tasks} tasks flaky ({report.flaky_fraction:.0%}); pass rate "
         f"{report.mean_pass_rate:.1%} +/- {report.pass_rate_sd * 100:.1f} pts. Changes under "

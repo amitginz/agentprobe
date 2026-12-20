@@ -7,6 +7,9 @@
 - A plain function is an agent; `python:module:function` specs on the CLI. The HTTP API and queue
   workers refuse `python:` specs
 - pytest plugin with an `agentprobe` fixture and an end-of-session summary, registered on install
+- Mean score change with a 95% paired bootstrap interval in every comparison (CLI, Action summary
+  and outputs, dashboard, pytest summary, API)
+- `token_f1` judge: word-overlap F1 against the reference, for partial credit
 
 ## 0.2.0 (2026-11-20)
 

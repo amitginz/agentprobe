@@ -33,10 +33,10 @@ broken tasks and zero fixed ones does. The test is implemented in ~10 lines of s
 | Area | What is implemented |
 |---|---|
 | Execution | Thread-pool runner with bounded concurrency, per-task retries, and a **hard cost budget** that stops a run early (`budget_exceeded`) |
-| Judges | Deterministic: `exact`, `contains`, `regex`, `tool_called`. **`llm`**: rubric-based LLM-as-judge with injection-resistant prompting, strict JSON verdicts, cost tracking |
+| Judges | Deterministic: `exact`, `contains`, `regex`, `tool_called`, `token_f1` (word-overlap F1, partial credit). **`llm`**: rubric-based LLM-as-judge with injection-resistant prompting, strict JSON verdicts, cost tracking |
 | Judge calibration | Label a sample by hand and measure the judge: agreement with a Wilson CI, precision/recall, **Cohen's kappa**, a reliability verdict, and a lenient/harsh bias note |
 | Agents | Spec-string adapters: `mock:` (deterministic simulated agent) and `http:` (any remote agent that returns JSON) |
-| Analysis | Paired comparison: pass-rate delta, broken/fixed counts, exact p-value, cost and p95 latency |
+| Analysis | Paired comparison: pass-rate delta, broken/fixed counts, exact p-value, cost and p95 latency; mean score change with a **paired bootstrap** interval |
 | API | FastAPI: datasets, runs (async, background execution), results, `/compare` |
 | Dashboard | Zero-build web UI at `/`: KPI tiles, pass-rate / cost / p95 trend charts (inline SVG), run history, run drill-down, and a side-by-side **regression view** listing exactly which tasks a change broke or fixed; auto-refreshes while runs are in flight |
 | Queue | **Redis job queue with leases and heartbeats**: at-least-once delivery, crash recovery that resumes unfinished runs, poison-job protection, horizontally scalable `agentprobe worker` processes |
@@ -162,7 +162,8 @@ jobs:
 
 The job summary shows pass rate, cost and p95 for both sides, how many tasks broke or were fixed,
 the p-value, and a table of the tasks that broke with both outputs. Outputs (`verdict`,
-`baseline-pass-rate`, `candidate-pass-rate`, `p-value`, `broken`, `fixed`) can drive later steps.
+`baseline-pass-rate`, `candidate-pass-rate`, `p-value`, `broken`, `fixed`, `score-delta`,
+`score-ci-low`, `score-ci-high`) can drive later steps.
 Inputs: `fail-on-regression`, `alpha`, `concurrency`, `budget-usd`, `python-version`.
 
 Design choices worth knowing:
@@ -179,7 +180,7 @@ Design choices worth knowing:
 
 This repo uses its own action in [`ci.yml`](.github/workflows/ci.yml), and that job runs green on
 GitHub-hosted runners. The CI test job also runs the Redis integration test against a real Redis
-service (122 tests, none skipped).
+service (138 tests, none skipped).
 
 ## Observability (OpenTelemetry)
 
@@ -229,6 +230,26 @@ agentprobe.create_run        API request
   (the compose file does).
 
 ![A real AgentProbe trace in Jaeger: ci, two runs, tasks, agent calls, judge calls](docs/jaeger-trace.jpg)
+
+## Scores, not only pass/fail
+
+Pass/fail hides partial changes: an answer whose quality drops from 0.9 to 0.6 still passes, so the
+McNemar test cannot see it. Judges also return a score in [0, 1] (`tool_called` and `token_f1` give
+partial credit, `llm` grades), and every comparison reports the mean score change with a 95%
+**paired bootstrap** interval: tasks are resampled with replacement, keeping each task's two scores
+together, 5,000 times with a fixed seed.
+
+```text
+$ agentprobe compare --baseline 1 --candidate 2      # 40 token_f1 tasks; v2 trims some answers
+NO_SIGNIFICANT_CHANGE: pass rate 100.0% -> 100.0% (broken=0, fixed=0, p=1.0000)
+Mean score 1.000 -> 0.938 (-0.062; 95% paired bootstrap interval -0.080 to -0.045, excludes 0).
+```
+
+The verdict and the CI gate still come from pass/fail, which has an exact test and a power
+calculator; the score line is shown next to it (CLI, Action summary and outputs, dashboard, pytest
+summary, `comparison.scores` in Python) only when scores carry more than pass/fail. An interval that
+excludes 0 is the cue to look at the answers. The interval's coverage is checked by simulation
+(about 95% of intervals contain a known true change).
 
 ## Is my dataset big enough? Is my agent stable?
 
@@ -428,7 +449,6 @@ including "unreliable".
 Honest status: the core loop above works and is tested. Planned next:
 
 - [ ] Run the live LLM-judge calibration (runbook above) and publish the kappa, whatever it comes out as
-- [ ] Continuous scores with a paired bootstrap, not only pass/fail
 - [ ] Benchmark the queue on PostgreSQL; the published numbers are SQLite only
 - [ ] Grow the docs-rag datasets further: 97 held-out questions resolve the large refusal gain, not small effects
 

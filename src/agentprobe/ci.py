@@ -150,6 +150,34 @@ def _sensitivity_line(c: Comparison) -> str:
     return f"<sub>Sensitivity: with {basis}, changes of {mde * 100:.0f} points or more are detected with 80% power.</sub>"
 
 
+def _partial(c: Comparison) -> bool:
+    return c.scores is not None and c.scores.partial_credit
+
+
+def _score_row(c: Comparison) -> str:
+    if not _partial(c):
+        return ""
+    s = c.scores
+    return f"| Mean score | {s.baseline_mean:.3f} | {s.candidate_mean:.3f} | {s.delta:+.3f} |\n"
+
+
+def score_summary(c: Comparison) -> str:
+    """One sentence on the score interval, or "" when scores add nothing beyond pass/fail."""
+    if not _partial(c):
+        return ""
+    s = c.scores
+    verdict = "excludes 0" if s.significant else "includes 0, so no clear change"
+    return (
+        f"Mean score {s.baseline_mean:.3f} -> {s.candidate_mean:.3f} ({s.delta:+.3f}; "
+        f"{s.confidence:.0%} paired bootstrap interval {s.ci_low:+.3f} to {s.ci_high:+.3f}, {verdict})."
+    )
+
+
+def _score_line(c: Comparison) -> str:
+    line = score_summary(c)
+    return f"{line} The verdict above is decided on pass/fail.\n\n" if line else ""
+
+
 def render_markdown(o: CIOutcome, baseline_agent: str = "", candidate_agent: str = "") -> str:
     if o.verdict == "infrastructure_error":
         items = "\n".join(f"- {_cell(p, 300)}" for p in o.problems)
@@ -177,9 +205,11 @@ def render_markdown(o: CIOutcome, baseline_agent: str = "", candidate_agent: str
         f"| Pass rate | {c.baseline.pass_rate:.1%} | {c.candidate.pass_rate:.1%} | {delta:+.1f} pts |\n"
         f"{cost_row}"
         f"| p95 latency | {c.baseline.p95_latency_ms:.0f} ms | {c.candidate.p95_latency_ms:.0f} ms | |\n"
+        f"{_score_row(c)}"
         f"| Errored tasks | {c.baseline.errors} | {c.candidate.errors} | |\n\n"
         f"**{c.broken} broke · {c.fixed} fixed** across {c.common_tasks} shared tasks. "
         f"Exact McNemar p = {c.p_value:.4f} ({sig} at α = {o.alpha}).\n\n"
+        f"{_score_line(c)}"
     )
     out += _sensitivity_line(c) + "\n\n"
     if baseline_agent or candidate_agent:
@@ -204,6 +234,9 @@ def write_github_outputs(o: CIOutcome, markdown: str) -> None:
             "p-value": f"{c.p_value:.6f}" if c else "",
             "broken": str(c.broken) if c else "",
             "fixed": str(c.fixed) if c else "",
+            "score-delta": f"{c.scores.delta:.6f}" if c and c.scores else "",
+            "score-ci-low": f"{c.scores.ci_low:.6f}" if c and c.scores else "",
+            "score-ci-high": f"{c.scores.ci_high:.6f}" if c and c.scores else "",
         }
         with open(path, "a") as fh:
             fh.writelines(f"{key}={value}\n" for key, value in values.items())

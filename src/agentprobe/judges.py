@@ -7,6 +7,7 @@ and cost. `judge()` normalizes all of them into a `Verdict`.
 from __future__ import annotations
 
 import re
+from collections import Counter
 from collections.abc import Callable
 from dataclasses import dataclass
 
@@ -52,11 +53,32 @@ def tool_called(expected: str, config: dict, result: AgentResult, task_input: st
     return hits == len(wanted), hits / len(wanted)
 
 
+def _tokens(text: str) -> list[str]:
+    return re.findall(r"\w+", text.lower())
+
+
+def token_f1(expected: str, config: dict, result: AgentResult, task_input: str = "") -> tuple[bool, float]:
+    """Word-overlap F1 between the answer and the reference (as in SQuAD), so a partly right
+    answer gets partial credit. Passes when F1 >= `threshold` (default 0.5)."""
+    pred, gold = _tokens(result.output), _tokens(expected)
+    if not pred or not gold:
+        f1 = 1.0 if pred == gold else 0.0
+    else:
+        same = sum((Counter(pred) & Counter(gold)).values())
+        if same == 0:
+            f1 = 0.0
+        else:
+            precision, recall = same / len(pred), same / len(gold)
+            f1 = 2 * precision * recall / (precision + recall)
+    return f1 >= float(config.get("threshold", 0.5)), f1
+
+
 DETERMINISTIC: dict[str, Callable[..., tuple[bool, float]]] = {
     "exact": exact,
     "contains": contains,
     "regex": regex,
     "tool_called": tool_called,
+    "token_f1": token_f1,
 }
 JUDGE_NAMES = sorted([*DETERMINISTIC, "llm"])
 

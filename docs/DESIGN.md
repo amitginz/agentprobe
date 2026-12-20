@@ -22,8 +22,19 @@ budget), so any run can be reproduced or re-queued from its row alone.
 **Paired exact McNemar test instead of comparing two proportions.** Both runs answer identical
 tasks, so outcomes are paired. Only discordant pairs carry information about the change. The exact
 (binomial) form is correct for the small samples typical of agent evals, where the chi-square
-approximation is not. Limitation: it only detects pass/fail shifts, not score magnitude; a
-continuous-score test (paired bootstrap) is a possible extension.
+approximation is not. It only sees pass/fail shifts, so score magnitude gets its own estimate,
+below.
+
+**Scores get a paired bootstrap interval, but no say in the verdict.** Judges return a score in
+[0, 1], and an answer can lose quality without crossing the pass line. Every comparison therefore
+reports the mean score change on shared tasks with a 95% percentile bootstrap interval, resampling
+tasks (so each task's baseline and candidate scores stay paired), 5,000 draws, fixed seed so a
+report is reproducible. A simulation test checks coverage (about 95% of intervals contain a known
+true change). The gate stays on McNemar on purpose: it is exact at small N and has a power
+calculator, while a percentile bootstrap is approximate and runs slightly narrow on small datasets.
+The score line appears only when some score differs from plain 1/0 for pass/fail, since otherwise
+it repeats the pass-rate delta. `token_f1` (SQuAD-style word overlap) gives a free, deterministic
+source of partial credit.
 
 **Single writer thread.** Workers only call the agent and judge. The coordinating thread persists
 results. This avoids SQLite write contention and keeps persistence in one ordered code path.
@@ -196,9 +207,8 @@ causes, two tools:
 The CI report's sensitivity line floors the observed discordance at 5%, so a suspiciously quiet
 run cannot claim to detect tiny changes.
 
-Not done: using repeats inside `compare` itself (per-task pass *probabilities* with a paired
-bootstrap) would use the extra information rather than only reporting noise; that is the natural
-next statistical step.
+Not done: using repeats inside `compare` itself (per-task pass *probabilities*, fed to the same
+paired bootstrap) would use the extra information rather than only reporting noise.
 
 ## Measured scaling
 

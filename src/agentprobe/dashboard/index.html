@@ -267,7 +267,7 @@ async function openCompare(a, b) {
   const costDelta = c.baseline.mean_cost_usd ? ((c.candidate.mean_cost_usd / c.baseline.mean_cost_usd - 1) * 100) : 0;
   $("#detail").innerHTML = `<div class="card">
     <div class="banner ${cls}">${title}: pass rate ${pct(c.baseline.pass_rate)} → ${pct(c.candidate.pass_rate)} (${d >= 0 ? "+" : ""}${d.toFixed(1)} pts)
-      <small>#${a} vs #${b} on ${c.common_tasks} shared tasks · ${c.broken} broke, ${c.fixed} fixed · exact McNemar p = ${c.p_value.toFixed(4)} ${c.significant ? "(significant at 0.05)" : "(not significant at 0.05)"}</small></div>
+      <small>#${a} vs #${b} on ${c.common_tasks} shared tasks · ${c.broken} broke, ${c.fixed} fixed · exact McNemar p = ${c.p_value.toFixed(4)} ${c.significant ? "(significant at 0.05)" : "(not significant at 0.05)"}${c.scores && c.scores.partial_credit ? ` · mean score ${c.scores.delta >= 0 ? "+" : ""}${c.scores.delta.toFixed(3)} (95% CI ${c.scores.ci_low.toFixed(3)} to ${c.scores.ci_high.toFixed(3)})` : ""}</small></div>
     <div class="tiles">
       <div><b>${usd(c.candidate.mean_cost_usd)}</b><span>cost/task (${costDelta >= 0 ? "+" : ""}${costDelta.toFixed(0)}% vs baseline)</span></div>
       <div><b>${ms(c.candidate.p95_latency_ms)}</b><span>p95 latency (baseline ${ms(c.baseline.p95_latency_ms)})</span></div>

@@ -71,6 +71,10 @@ def cmd_compare(args: argparse.Namespace) -> int:
         f"\n{cmp.verdict.upper()}: pass rate {cmp.baseline.pass_rate:.1%} -> "
         f"{cmp.candidate.pass_rate:.1%} (broken={cmp.broken}, fixed={cmp.fixed}, p={cmp.p_value:.4f})"
     )
+    from .ci import score_summary
+
+    if line := score_summary(cmp):
+        print(line)
     return 1 if args.fail_on_regression and cmp.verdict == "regression" else 0
 
 

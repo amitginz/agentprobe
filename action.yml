@@ -54,6 +54,15 @@ outputs:
   fixed:
     description: Tasks that failed on the baseline and pass on the candidate.
     value: ${{ steps.gate.outputs.fixed }}
+  score-delta:
+    description: Mean judge score change (candidate minus baseline) on the shared tasks.
+    value: ${{ steps.gate.outputs.score-delta }}
+  score-ci-low:
+    description: Lower end of the 95% paired bootstrap interval for score-delta.
+    value: ${{ steps.gate.outputs.score-ci-low }}
+  score-ci-high:
+    description: Upper end of the 95% paired bootstrap interval for score-delta.
+    value: ${{ steps.gate.outputs.score-ci-high }}
 
 runs:
   using: composite

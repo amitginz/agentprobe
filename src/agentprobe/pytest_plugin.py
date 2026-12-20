@@ -89,4 +89,7 @@ def pytest_terminal_summary(terminalreporter, exitstatus, config: pytest.Config)
                 f"{c.verdict.replace('_', ' ')}: {c.baseline.pass_rate:.1%} -> "
                 f"{c.candidate.pass_rate:.1%} ({c.broken} broke, {c.fixed} fixed, p = {c.p_value:.4f})"
             )
+            if c.scores is not None and c.scores.partial_credit:
+                s = c.scores
+                line += f"; mean score {s.delta:+.3f} [{s.ci_low:+.3f}, {s.ci_high:+.3f}]"
         terminalreporter.write_line(f"{nodeid}: {line}")

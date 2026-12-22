@@ -1,9 +1,7 @@
 # Changelog
 
-## Unreleased
+## 0.3.0 (2026-12-22)
 
-- JSON printed by the CLI (`compare`, `ci`, `calibrate`, `stability`) rounds numbers to 4
-  significant digits; stored values and API responses keep full precision
 - Python API: `evaluate`, `compare_agents`, `assert_pass_rate` and `assert_no_regression` run an
   agent in-process, with no server or database to manage
 - A plain function is an agent; `python:module:function` specs on the CLI. The HTTP API and queue
@@ -12,6 +10,9 @@
 - Mean score change with a 95% paired bootstrap interval in every comparison (CLI, Action summary
   and outputs, dashboard, pytest summary, API)
 - `token_f1` judge: word-overlap F1 against the reference, for partial credit
+- Changed: JSON printed by the CLI (`compare`, `ci`, `calibrate`, `stability`) rounds numbers to 4
+  significant digits; stored values and API responses keep full precision
+- README Action example pinned to `v0.3.0`, which has the new `score-*` outputs
 
 ## 0.2.0 (2026-11-20)
 

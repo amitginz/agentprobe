@@ -154,7 +154,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: amitginz/agentprobe@v0.2.0
+      - uses: amitginz/agentprobe@v0.3.0
         with:
           dataset: evals/support-bot.json
           baseline-agent: "http:https://staging.example.com/agent"          # what is deployed
